@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emberfall Tactics</title>
+<style>
+  :root{
+    --bg:#10141d; --panel:#1a2130; --panel2:#232d42; --ink:#eef2f8; --muted:#a9b4c6;
+    --gold:#f2c14e; --blue:#4da3ff; --red:#ff6b5e; --green:#57d977; --line:#39465f;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%,#2b3d63 0,transparent 60%),
+      radial-gradient(800px 500px at 110% 110%,#4a2c35 0,transparent 55%),
+      var(--bg);
+  }
+  main{
+    display:flex; gap:16px; align-items:flex-start; justify-content:center;
+    padding:16px; max-width:1120px; margin:0 auto; flex-wrap:wrap;
+  }
+  .board-wrap{
+    background:linear-gradient(160deg,#2a3448,#171e2c);
+    border:1px solid var(--line); border-radius:16px; padding:10px;
+    box-shadow:0 18px 50px rgba(0,0,0,.5);
+  }
+  canvas{display:block; max-width:100%; height:auto; border-radius:10px; cursor:pointer; outline:none}
+  canvas:focus-visible{box-shadow:0 0 0 3px var(--gold)}
+  aside{
+    width:322px; max-width:100%; background:linear-gradient(170deg,var(--panel2),var(--panel));
+    border:1px solid var(--line); border-radius:16px; padding:16px 16px 12px;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  h1{margin:0; font-size:26px; letter-spacing:.14em; color:var(--gold); text-transform:uppercase}
+  .tagline{margin:2px 0 12px; color:var(--muted); font-size:12.5px; letter-spacing:.04em}
+  .turnbar{
+    display:flex; justify-content:space-between; align-items:center; gap:8px;
+    background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:10px;
+    padding:8px 11px; font-weight:700; font-size:14px;
+  }
+  .phase-player{color:var(--blue)} .phase-enemy{color:var(--red)} .phase-over{color:var(--gold)}
+  .card{
+    margin-top:12px; background:rgba(255,255,255,.045); border:1px solid var(--line);
+    border-radius:12px; padding:11px 12px;
+  }
+  .card h2{margin:0 0 4px; font-size:17px}
+  .card h2 .side{font-size:11px; letter-spacing:.12em; text-transform:uppercase; margin-left:6px}
+  .side-blue{color:var(--blue)} .side-red{color:var(--red)}
+  .skill{color:var(--gold); font-size:12.5px; margin:0 0 8px}
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center}
+  .stats div{background:rgba(0,0,0,.25); border-radius:8px; padding:5px 2px}
+  .stats b{display:block; font-size:15px}
+  .stats span{font-size:10px; letter-spacing:.1em; color:var(--muted); text-transform:uppercase}
+  .hpbar{height:9px; background:#0c0f16; border-radius:99px; overflow:hidden; margin:8px 0 2px; border:1px solid var(--line)}
+  .hpbar i{display:block; height:100%; background:linear-gradient(90deg,#37b24d,#8ce99a); transition:width .35s}
+  .hpbar.low i{background:linear-gradient(90deg,#e03131,#ffa94d)}
+  .terrain{color:var(--muted); font-size:12.5px; margin-top:7px}
+  .terrain b{color:var(--ink)}
+  #preview{display:none; border-color:var(--gold); background:rgba(242,193,78,.09)}
+  #preview.show{display:block}
+  #preview h2{color:var(--gold); font-size:15px; letter-spacing:.05em}
+  #preview .lines{font-size:13.5px; line-height:1.55}
+  #preview .big{font-size:19px; font-weight:800}
+  .hint{font-size:13px; line-height:1.5; color:var(--muted); margin-top:12px; min-height:39px}
+  .hint b{color:var(--ink)}
+  .buttons{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  button{
+    flex:1 1 auto; border:1px solid var(--line); background:#2c3850; color:var(--ink);
+    border-radius:10px; padding:9px 10px; font-size:13.5px; font-weight:700; cursor:pointer;
+    transition:filter .15s,transform .1s;
+  }
+  button:hover:not(:disabled){filter:brightness(1.18)}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.38; cursor:not-allowed}
+  button.primary{background:linear-gradient(180deg,#ffd66e,#e8a93c); color:#2a1d05; border-color:#b97f1e}
+  button.danger{background:linear-gradient(180deg,#ff8a7a,#e05244); color:#fff; border-color:#a83a30}
+  button.pulse{animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,.0)}50%{box-shadow:0 0 0 5px rgba(242,193,78,.35)}}
+  .legend{display:flex; flex-wrap:wrap; gap:5px 12px; font-size:11.5px; color:var(--muted); margin-top:12px}
+  .sw{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:4px; vertical-align:-1px; border:1px solid rgba(255,255,255,.35)}
+  #log{list-style:none; margin:12px 0 2px; padding:9px 11px; background:rgba(0,0,0,.28);
+       border:1px solid var(--line); border-radius:10px; font-size:12px; line-height:1.55; color:var(--muted); min-height:58px}
+  #log li:first-child{color:var(--ink)}
+  .keys{font-size:11px; color:#77839a; margin-top:9px; line-height:1.6}
+  kbd{background:#0d1119; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-family:inherit}
+</style>
+</head>
+<body>
+<main>
+  <div class="board-wrap">
+    <canvas id="board" width="680" height="544" tabindex="0"
+      aria-label="Emberfall Tactics battle board. Use arrow keys and Enter, or the mouse."></canvas>
+  </div>
+
+  <aside>
+    <h1>Emberfall</h1>
+    <p class="tagline">T A C T I C S &nbsp;·&nbsp; five blades, one burning ford</p>
+
+    <div class="turnbar">
+      <span id="turnLabel">Turn 1</span>
+      <span id="phaseLabel" class="phase-player">Your move</span>
+    </div>
+
+    <section class="card" id="unitCard" aria-live="polite"></section>
+
+    <section class="card" id="preview" aria-live="polite"></section>
+
+    <p class="hint" id="hint"></p>
+
+    <div class="buttons">
+      <button id="confirmBtn" class="danger" disabled>Confirm</button>
+      <button id="cancelBtn" disabled>Cancel</button>
+    </div>
+    <div class="buttons">
+      <button id="waitBtn">Wait</button>
+      <button id="undoBtn" disabled>Undo move</button>
+      <button id="endBtn" class="primary">End turn</button>
+      <button id="restartBtn">Restart</button>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:#3f7d44"></i>Forest +2 DEF</span>
+      <span><i class="sw" style="background:#8d99ae"></i>Mountain +3 DEF</span>
+      <span><i class="sw" style="background:#2f6fb4"></i>River: impassable</span>
+      <span><i class="sw" style="background:#c9b18c"></i>Castle +3 DEF</span>
+      <span><i class="sw" style="background:rgba(77,163,255,.55)"></i>Can move</span>
+      <span><i class="sw" style="background:rgba(255,107,94,.45)"></i>Threat range</span>
+    </div>
+
+    <ul id="log"></ul>
+    <p class="keys">
+      Mouse: click a unit, a blue tile, then a target.<br>
+      Keys: <kbd>←↑↓→</kbd> cursor · <kbd>Enter</kbd> select / confirm ·
+      <kbd>Tab</kbd> next unit · <kbd>W</kbd> wait · <kbd>E</kbd> end turn · <kbd>Esc</kbd> cancel
+    </p>
+  </aside>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Emberfall Tactics — a single-file, offline, turn-based tactics game.
+   Blue (you) vs. Red (AI). Eliminate the enemy squad to win.
+   Damage is fully deterministic: the preview is always exact.
+   ============================================================ */
+
+const COLS = 10, ROWS = 8, TILE = 68;
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+/* ---------------- Terrain ---------------- */
+// . plain   F forest   M mountain   W river   C castle
+const MAP = [
+  ".F..WW..F.",
+  "..M.WW.M..",
+  ".F..FF..F.",
+  "C...FF...C",
+  ".M..FF..M.",
+  ".F..FF..F.",
+  "..M.WW.M..",
+  ".F..WW..F."
+];
+const TERRAIN = {
+  ".": { name:"Plain",    cost:1,        def:0, blurb:"Open ground. No bonus." },
+  "F": { name:"Forest",   cost:2,        def:2, blurb:"+2 DEF. Costs 2 to enter (Archers: 1)." },
+  "M": { name:"Mountain", cost:3,        def:3, blurb:"+3 DEF. Costs 3 to enter. Archers gain +1 range here." },
+  "W": { name:"River",    cost:Infinity, def:0, blurb:"Impassable. The ford is the forest in the middle." },
+  "C": { name:"Castle",   cost:1,        def:3, blurb:"+3 DEF. A unit ending its turn here recovers 4 HP." }
+};
+const terrainAt = (x,y) => TERRAIN[MAP[y][x]];
+const key = (x,y) => x + "," + y;
+const inBounds = (x,y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+const dist = (a,b) => Math.abs(a.x-b.x) + Math.abs(a.y-b.y);
+
+/* ---------------- Unit types ---------------- */
+// range: [min,max] Manhattan distance. beats: +2 ATK against that type.
+const TYPES = {
+  knight:   { name:"Knight",   hp:32, atk:10, def:4, move:5, range:[1,1], beats:"archer",
+              skill:"Charge — +4 ATK after moving 3+ tiles. Crushes Archers." },
+  infantry: { name:"Infantry", hp:30, atk:9,  def:3, move:3, range:[1,1], beats:"knight",
+              skill:"Spearwall — +2 ATK against Knights." },
+  archer:   { name:"Archer",   hp:20, atk:9,  def:1, move:3, range:[2,3], beats:"mage",
+              skill:"Longbow — range 2–3 (+1 from a Mountain). Forest costs 1. Hunts Mages." },
+  mage:     { name:"Mage",     hp:19, atk:11, def:0, move:3, range:[1,2], beats:"infantry",
+              skill:"Emberburst — ignores terrain DEF; enemies beside the target take half damage." },
+  cleric:   { name:"Cleric",   hp:22, atk:5,  def:1, move:3, range:[1,1], beats:null,
+              skill:"Mend — heal an ally within 2 tiles for 11 HP instead of attacking." }
+};
+const HEAL_AMOUNT = 11, HEAL_RANGE = 2, CASTLE_HEAL = 4;
+
+let nextId = 1;
+function makeUnit(type, side, x, y) {
+  const t = TYPES[type];
+  return { id: nextId++, type, side, x, y, hp: t.hp, maxHp: t.hp,
+           acted:false, moved:false, movedTiles:0, prevPos:null,
+           drawX:x, drawY:y, flashUntil:0, lungeX:0, lungeY:0 };
+}
+
+/* ---------------- Game state ---------------- */
+let units, selected, preview, phase, turn, busy, cursor, hover, logLines, floaters, winner;
+
+function resetGame() {
+  nextId = 1;
+  // Mirrored deployment: identical squads, identical ground. Only decisions differ.
+  units = [
+    makeUnit("knight",   "blue", 1, 3), makeUnit("knight",   "red", 8, 3),
+    makeUnit("infantry", "blue", 1, 4), makeUnit("infantry", "red", 8, 4),
+    makeUnit("archer",   "blue", 0, 1), makeUnit("archer",   "red", 9, 1),
+    makeUnit("mage",     "blue", 0, 6), makeUnit("mage",     "red", 9, 6),
+    makeUnit("cleric",   "blue", 0, 4), makeUnit("cleric",   "red", 9, 4)
+  ];
+  turn = 1; phase = "player"; busy = false; preview = null; winner = null;
+  hover = null; floaters = []; logLines = [];
+  selected = units.find(u => u.side === "blue" && u.type === "knight");
+  cursor = { x: selected.x, y: selected.y };
+  log("The ford is burning. Blue to move — your Knight is ready.");
+  updateUI();
+}
+
+const alive = u => u.hp > 0;
+const unitAt = (x,y) => units.find(u => alive(u) && u.x === x && u.y === y) || null;
+const foesOf = u => units.filter(o => alive(o) && o.side !== u.side);
+const alliesOf = u => units.filter(o => alive(o) && o.side === u.side);
+
+function log(msg) {
+  logLines.unshift(msg);
+  logLines = logLines.slice(0, 4);
+  $("log").innerHTML = logLines.map(l => "<li>" + l + "</li>").join("");
+}
+
+/* ---------------- Movement (Dijkstra over terrain costs) ---------------- */
+function moveCost(unit, x, y) {
+  const code = MAP[y][x];
+  if (code === "W") return Infinity;
+  if (code === "F" && unit.type === "archer") return 1; // woodsman
+  return TERRAIN[code].cost;
+}
+
+// Returns Map "x,y" -> {x, y, cost, path:[{x,y}...]} for every tile the unit can stop on.
+// Allies may be passed through; enemies block the way entirely.
+function reachableTiles(unit) {
+  const start = { x: unit.x, y: unit.y, cost: 0, path: [{ x: unit.x, y: unit.y }] };
+  const best = new Map([[key(unit.x, unit.y), start]]);
+  const frontier = [start];
+  const budget = TYPES[unit.type].move;
+  while (frontier.length) {
+    frontier.sort((a,b) => a.cost - b.cost);
+    const cur = frontier.shift();
+    if (best.get(key(cur.x, cur.y)).cost < cur.cost) continue;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (!inBounds(nx, ny)) continue;
+      const occupant = unitAt(nx, ny);
+      if (occupant && occupant.side !== unit.side) continue;
+      const step = moveCost(unit, nx, ny);
+      if (!isFinite(step)) continue;
+      const cost = cur.cost + step;
+      if (cost > budget) continue;
+      const k = key(nx, ny);
+      if (!best.has(k) || cost < best.get(k).cost) {
+        const node = { x: nx, y: ny, cost, path: [...cur.path, { x: nx, y: ny }] };
+        best.set(k, node);
+        frontier.push(node);
+      }
+    }
+  }
+  // Cannot stop on an occupied tile (except its own starting tile).
+  for (const [k, node] of [...best]) {
+    const occupant = unitAt(node.x, node.y);
+    if (occupant && occupant !== unit) best.delete(k);
+  }
+  return best;
+}
+
+/* ---------------- Combat maths (deterministic) ---------------- */
+function rangeOf(unit, from) {
+  const [lo, hi] = TYPES[unit.type].range;
+  const bonus = (unit.type === "archer" && MAP[from.y][from.x] === "M") ? 1 : 0;
+  return [lo, hi + bonus];
+}
+function canHitFrom(unit, from, target) {
+  const [lo, hi] = rangeOf(unit, from);
+  const d = Math.abs(from.x - target.x) + Math.abs(from.y - target.y);
+  return d >= lo && d <= hi;
+}
+
+// Full damage breakdown, used for both the preview and the real hit.
+function damageBreakdown(attacker, defender, from, movedTiles) {
+  const t = TYPES[attacker.type];
+  const parts = [{ label: "ATK", value: t.atk }];
+  if (t.beats === defender.type) parts.push({ label: "type advantage", value: +2 });
+  if (attacker.type === "knight" && movedTiles >= 3)
+    parts.push({ label: "charge", value: +4 });
+  // Flanking: every other ally standing next to the defender adds +1.
+  const flankers = alliesOf(attacker).filter(a =>
+    a !== attacker && dist(a, defender) === 1).length;
+  if (flankers) parts.push({ label: "flanking ×" + flankers, value: flankers });
+  parts.push({ label: "enemy DEF", value: -TYPES[defender.type].def });
+  const tDef = terrainAt(defender.x, defender.y).def;
+  if (tDef && attacker.type !== "mage")
+    parts.push({ label: terrainAt(defender.x, defender.y).name + " cover", value: -tDef });
+  if (tDef && attacker.type === "mage")
+    parts.push({ label: "magic ignores cover", value: 0 });
+  const total = Math.max(1, parts.reduce((s,p) => s + p.value, 0));
+  return { total, parts };
+}
+
+function counterDamage(defender, attacker) {
+  if (!canHitFrom(defender, defender, attacker)) return 0;
+  return Math.ceil(damageBreakdown(defender, attacker, defender, 0).total / 2);
+}
+
+function buildPreview(actor, target) {
+  if (actor.type === "cleric" && target.side === actor.side) {
+    const amount = Math.min(HEAL_AMOUNT, target.maxHp - target.hp);
+    return { kind: "heal", actor, target, amount };
+  }
+  const dmg = damageBreakdown(actor, target, actor, actor.movedTiles);
+  const kills = dmg.total >= target.hp;
+  const splash = actor.type === "mage"
+    ? foesOf(actor).filter(f => f !== target && dist(f, target) === 1)
+        .map(f => ({ unit: f, amount: Math.ceil(dmg.total / 2) }))
+    : [];
+  return { kind: "attack", actor, target, damage: dmg.total, parts: dmg.parts,
+           kills, splash, counter: kills ? 0 : counterDamage(target, actor) };
+}
+
+function attackTargets(unit) {
+  return foesOf(unit).filter(f => canHitFrom(unit, unit, f));
+}
+function healTargets(unit) {
+  if (unit.type !== "cleric") return [];
+  return alliesOf(unit).filter(a => a.hp < a.maxHp && dist(unit, a) <= HEAL_RANGE);
+}
+// Every tile this unit could strike this turn (after moving) — the red threat zone.
+function threatTiles(unit) {
+  const tiles = new Set();
+  const spots = unit.moved ? [{ x: unit.x, y: unit.y }]
+                           : [...reachableTiles(unit).values()];
+  for (const spot of spots) {
+    const [lo, hi] = rangeOf(unit, spot);
+    for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) {
+      const d = Math.abs(x - spot.x) + Math.abs(y - spot.y);
+      if (d >= lo && d <= hi) tiles.add(key(x, y));
+    }
+  }
+  return tiles;
+}
+
+/* ---------------- Animation helpers ---------------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function addFloater(x, y, text, color) {
+  floaters.push({ x, y, text, color, born: performance.now() });
+}
+async function animateMove(unit, path) {
+  for (let i = 1; i < path.length; i++) {
+    const from = path[i-1], to = path[i], t0 = performance.now(), dur = 130;
+    await new Promise(done => {
+      (function step(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        unit.drawX = from.x + (to.x - from.x) * p;
+        unit.drawY = from.y + (to.y - from.y) * p - Math.sin(p * Math.PI) * 0.12;
+        if (p < 1) requestAnimationFrame(step); else done();
+      })(t0);
+    });
+  }
+  unit.drawX = unit.x; unit.drawY = unit.y;
+}
+async function animateStrike(actor, target) {
+  const dx = Math.sign(target.x - actor.x) * 0.28;
+  const dy = Math.sign(target.y - actor.y) * 0.28;
+  actor.lungeX = dx; actor.lungeY = dy;
+  target.flashUntil = performance.now() + 320;
+  await sleep(190);
+  actor.lungeX = 0; actor.lungeY = 0;
+  await sleep(120);
+}
+
+/* ---------------- Resolving an action ---------------- */
+async function executePreview(p) {
+  const { actor, target } = p;
+  preview = null;
+  if (p.kind === "heal") {
+    target.hp += p.amount;
+    addFloater(target.x, target.y, "+" + p.amount, "#57d977");
+    log(nameOf(actor) + " mends " + nameOf(target) + " for " + p.amount + " HP.");
+    await sleep(420);
+  } else {
+    await animateStrike(actor, target);
+    target.hp -= p.damage;
+    addFloater(target.x, target.y, "-" + p.damage, "#ffd66e");
+    log(nameOf(actor) + " hits " + nameOf(target) + " for " + p.damage +
+        (p.kills ? " — down!" : "."));
+    for (const s of p.splash) {
+      s.unit.hp -= s.amount;
+      s.unit.flashUntil = performance.now() + 320;
+      addFloater(s.unit.x, s.unit.y, "-" + s.amount, "#ff9f43");
+      log("Emberburst splashes " + nameOf(s.unit) + " for " + s.amount + ".");
+    }
+    await sleep(380);
+    if (alive(target) && p.counter > 0) {
+      await animateStrike(target, actor);
+      actor.hp -= p.counter;
+      addFloater(actor.x, actor.y, "-" + p.counter, "#ff8a7a");
+      log(nameOf(target) + " counterattacks for " + p.counter + ".");
+      await sleep(380);
+    }
+  }
+  finishAction(actor);
+}
+
+function nameOf(u) {
+  return (u.side === "blue" ? "Blue " : "Red ") + TYPES[u.type].name;
+}
+
+function finishAction(unit) {
+  unit.acted = true;
+  // Castle rest: recover a little if the unit ends its action on a castle.
+  if (alive(unit) && MAP[unit.y][unit.x] === "C" && unit.hp < unit.maxHp) {
+    const healed = Math.min(CASTLE_HEAL, unit.maxHp - unit.hp);
+    unit.hp += healed;
+    addFloater(unit.x, unit.y, "+" + healed, "#57d977");
+    log(nameOf(unit) + " rests in the castle (+" + healed + " HP).");
+  }
+  checkWinner();
+  if (!winner && unit.side === "blue") {
+    const next = units.find(u => u.side === "blue" && alive(u) && !u.acted);
+    selected = next || unit;
+    if (next) cursor = { x: next.x, y: next.y };
+  }
+  updateUI();
+}
+
+function checkWinner() {
+  const blueAlive = units.some(u => u.side === "blue" && alive(u));
+  const redAlive  = units.some(u => u.side === "red"  && alive(u));
+  if (!redAlive)  { winner = "blue"; phase = "over"; log("Red is routed. The ford is yours!"); }
+  if (!blueAlive) { winner = "red";  phase = "over"; log("Blue has fallen. The ford is lost."); }
+}
+
+/* ---------------- Player input ---------------- */
+async function handleTile(x, y) {
+  if (busy || phase !== "player" || winner) return;
+  cursor = { x, y };
+  const clicked = unitAt(x, y);
+
+  // Confirming a target: clicking the previewed target again confirms.
+  if (preview && clicked === preview.target) { await confirmPreview(); return; }
+
+  // Clicking a valid target opens the exact damage / heal preview.
+  if (selected && selected.side === "blue" && !selected.acted && clicked) {
+    if (attackTargets(selected).includes(clicked) ||
+        healTargets(selected).includes(clicked)) {
+      preview = buildPreview(selected, clicked);
+      updateUI();
+      return;
+    }
+  }
+  // Selecting one of your units (acted ones can be inspected).
+  if (clicked && clicked.side === "blue") {
+    selected = clicked; preview = null; updateUI(); return;
+  }
+  // Inspecting an enemy shows its stats and threat zone.
+  if (clicked && clicked.side === "red") {
+    selected = clicked; preview = null; updateUI(); return;
+  }
+  // Moving the selected unit onto a highlighted tile.
+  if (selected && selected.side === "blue" && !selected.acted && !selected.moved) {
+    const dest = reachableTiles(selected).get(key(x, y));
+    if (dest && (x !== selected.x || y !== selected.y)) {
+      busy = true; preview = null;
+      selected.prevPos = { x: selected.x, y: selected.y };
+      selected.x = x; selected.y = y;
+      selected.moved = true;
+      selected.movedTiles = dest.path.length - 1;
+      updateUI();
+      await animateMove(selected, dest.path);
+      busy = false;
+      const targets = [...attackTargets(selected), ...healTargets(selected)];
+      log(nameOf(selected) + " moves to " + terrainAt(x,y).name.toLowerCase() +
+          (targets.length ? " — choose a target, or Wait." : " — no target in reach. Wait, or undo."));
+      updateUI();
+      return;
+    }
+  }
+  preview = null;
+  updateUI();
+}
+
+async function confirmPreview() {
+  if (!preview || busy) return;
+  busy = true;
+  const p = preview;
+  updateUI();
+  await executePreview(p);
+  busy = false;
+  updateUI();
+}
+
+function waitSelected() {
+  if (busy || phase !== "player" || !selected ||
+      selected.side !== "blue" || selected.acted) return;
+  preview = null;
+  log(nameOf(selected) + " holds position.");
+  finishAction(selected);
+}
+
+function undoMove() {
+  if (busy || !selected || !selected.moved || selected.acted || !selected.prevPos) return;
+  selected.x = selected.prevPos.x; selected.y = selected.prevPos.y;
+  selected.drawX = selected.x; selected.drawY = selected.y;
+  selected.moved = false; selected.movedTiles = 0; selected.prevPos = null;
+  preview = null;
+  log(nameOf(selected) + " steps back.");
+  updateUI();
+}
+
+/* ---------------- Enemy AI ----------------
+   For every red unit, scores every reachable tile × every legal target:
+   damage dealt, kills, healing, terrain cover, counterattack risk,
+   and closing distance. Picks the best; otherwise advances.        */
+function aiPlan(unit) {
+  const spots = [...reachableTiles(unit).values()];
+  let best = null;
+  const consider = (score, spot, target) => {
+    if (!best || score > best.score) best = { score, spot, target };
+  };
+  for (const spot of spots) {
+    const movedTiles = spot.path.length - 1;
+    const cover = terrainAt(spot.x, spot.y).def;
+    // Attack options from this tile.
+    for (const foe of foesOf(unit)) {
+      if (!canHitFrom(unit, spot, foe)) continue;
+      const dmg = damageBreakdown(unit, foe, spot, movedTiles).total;
+      let score = dmg * 3 + cover * 1.5;
+      if (dmg >= foe.hp) score += 60;                       // secure the kill
+      if (unit.type === "mage")                              // value the splash
+        score += foesOf(unit).filter(f => f !== foe && dist(f, foe) === 1).length * 9;
+      if (dmg < foe.hp) {                                    // counterattack risk
+        const probe = { ...unit, x: spot.x, y: spot.y };
+        if (canHitFrom(foe, foe, probe))
+          score -= Math.ceil(damageBreakdown(foe, probe, foe, 0).total / 2) * 1.6;
+      }
+      // Prefer finishing off the wounded and threatening valuable pieces.
+      score += (foe.maxHp - foe.hp) * 0.25 + TYPES[foe.type].atk * 0.4;
+      consider(score, spot, foe);
+    }
+    // Healing options for the cleric.
+    if (unit.type === "cleric") {
+      for (const ally of alliesOf(unit)) {
+        if (ally.hp >= ally.maxHp) continue;
+        if (Math.abs(spot.x - ally.x) + Math.abs(spot.y - ally.y) > HEAL_RANGE) continue;
+        const amount = Math.min(HEAL_AMOUNT, ally.maxHp - ally.hp);
+        consider(amount * 3.2 + cover, spot, ally);
+      }
+    }
+    // Pure movement: close on the nearest foe, prefer cover, clerics stay back.
+    const nearest = Math.min(...foesOf(unit).map(f =>
+      Math.abs(spot.x - f.x) + Math.abs(spot.y - f.y)));
+    const advance = unit.type === "cleric"
+      ? -Math.abs(nearest - 3) * 2
+      : -nearest * 2.2;
+    consider(advance + cover * 1.5 - (spot.cost === 0 ? 0.5 : 0), spot, null);
+  }
+  return best;
+}
+
+async function runEnemyTurn() {
+  phase = "enemy"; preview = null; busy = true;
+  log("Red advances…");
+  updateUI();
+  await sleep(550);
+  for (const unit of units.filter(u => u.side === "red")) {
+    if (!alive(unit) || winner) continue;
+    selected = unit;
+    cursor = { x: unit.x, y: unit.y };
+    updateUI();
+    await sleep(320);
+    const plan = aiPlan(unit);
+    if (plan && (plan.spot.x !== unit.x || plan.spot.y !== unit.y)) {
+      unit.prevPos = { x: unit.x, y: unit.y };
+      unit.x = plan.spot.x; unit.y = plan.spot.y;
+      unit.moved = true;
+      unit.movedTiles = plan.spot.path.length - 1;
+      await animateMove(unit, plan.spot.path);
+    }
+    if (plan && plan.target && alive(plan.target)) {
+      await executePreview(buildPreview(unit, plan.target));
+    } else {
+      finishAction(unit);
+    }
+    updateUI();
+    await sleep(260);
+    if (winner) break;
+  }
+  busy = false;
+  if (!winner) {
+    turn++;
+    phase = "player";
+    for (const u of units) { u.acted = false; u.moved = false; u.movedTiles = 0; u.prevPos = null; }
+    selected = units.find(u => u.side === "blue" && alive(u) && !u.acted) || null;
+    if (selected) cursor = { x: selected.x, y: selected.y };
+    log("Turn " + turn + " — your move.");
+  }
+  updateUI();
+}
+
+function endTurn() {
+  if (busy || phase !== "player" || winner) return;
+  runEnemyTurn();
+}
+
+/* ---------------- Sidebar UI ---------------- */
+function updateUI() {
+  $("turnLabel").textContent = "Turn " + turn;
+  const phaseEl = $("phaseLabel");
+  if (winner) {
+    phaseEl.textContent = winner === "blue" ? "Victory!" : "Defeat";
+    phaseEl.className = "phase-over";
+  } else if (phase === "enemy") {
+    phaseEl.textContent = "Enemy turn";
+    phaseEl.className = "phase-enemy";
+  } else {
+    phaseEl.textContent = "Your move";
+    phaseEl.className = "phase-player";
+  }
+
+  // Selected-unit card (falls back to the hovered tile's terrain).
+  const card = $("unitCard");
+  if (selected && alive(selected)) {
+    const t = TYPES[selected.type];
+    const [lo, hi] = rangeOf(selected, selected);
+    const hpPct = Math.max(0, Math.round(selected.hp / selected.maxHp * 100));
+    const terr = terrainAt(selected.x, selected.y);
+    card.innerHTML =
+      "<h2>" + t.name +
+        "<span class='side " + (selected.side === "blue" ? "side-blue" : "side-red") + "'>" +
+        (selected.side === "blue" ? "Your squad" : "Enemy") +
+        (selected.acted && selected.side === "blue" ? " · acted" : "") + "</span></h2>" +
+      "<p class='skill'>" + t.skill + "</p>" +
+      "<div class='stats'>" +
+        "<div><b>" + Math.max(0, selected.hp) + "/" + selected.maxHp + "</b><span>HP</span></div>" +
+        "<div><b>" + t.atk + "</b><span>ATK</span></div>" +
+        "<div><b>" + t.def + (terr.def ? "+" + terr.def : "") + "</b><span>DEF</span></div>" +
+        "<div><b>" + t.move + "</b><span>MOV</span></div>" +
+        "<div><b>" + (lo === hi ? lo : lo + "–" + hi) + "</b><span>Range</span></div>" +
+        "<div><b>" + terr.name + "</b><span>Ground</span></div>" +
+        "<div><b>" + (selected.moved ? selected.movedTiles : "—") + "</b><span>Moved</span></div>" +
+        "<div><b>" + (selected.side === "blue"
+            ? units.filter(u => u.side === "blue" && alive(u) && !u.acted).length
+            : units.filter(u => u.side === "red" && alive(u)).length) +
+          "</b><span>" + (selected.side === "blue" ? "To act" : "Red left") + "</span></div>" +
+      "</div>" +
+      "<div class='hpbar" + (hpPct <= 35 ? " low" : "") + "'><i style='width:" + hpPct + "%'></i></div>" +
+      "<p class='terrain'><b>" + terr.name + ":</b> " + terr.blurb + "</p>";
+  } else {
+    card.innerHTML = "<h2>No unit selected</h2><p class='terrain'>Click one of your blue units.</p>";
+  }
+
+  // Preview panel: exact numbers before you commit.
+  const pv = $("preview");
+  if (preview) {
+    pv.classList.add("show");
+    if (preview.kind === "heal") {
+      pv.innerHTML = "<h2>Mend preview</h2><div class='lines'>" +
+        nameOf(preview.actor) + " → " + nameOf(preview.target) + "<br>" +
+        "<span class='big' style='color:var(--green)'>+" + preview.amount + " HP</span>" +
+        " &nbsp;(" + preview.target.hp + " → " + (preview.target.hp + preview.amount) + ")" +
+        "</div>";
+    } else {
+      const breakdown = preview.parts
+        .map(p => p.label + " " + (p.value >= 0 ? "+" : "") + p.value).join(" · ");
+      pv.innerHTML = "<h2>Attack preview</h2><div class='lines'>" +
+        nameOf(preview.actor) + " → " + nameOf(preview.target) + "<br>" +
+        "<span class='big' style='color:var(--gold)'>" + preview.damage + " damage</span>" +
+        (preview.kills ? " <b style='color:var(--red)'>— lethal!</b>"
+                       : " &nbsp;(" + preview.target.hp + " → " +
+                         (preview.target.hp - preview.damage) + " HP)") + "<br>" +
+        "<span style='color:var(--muted);font-size:12px'>" + breakdown + "</span>" +
+        (preview.splash.length
+          ? "<br>Splash: " + preview.splash.map(s =>
+              nameOf(s.unit) + " −" + s.amount).join(", ") : "") +
+        (preview.counter
+          ? "<br>Counterattack: <b style='color:var(--red)'>−" + preview.counter +
+            " HP</b> to your " + TYPES[preview.actor.type].name
+          : "<br><span style='color:var(--green)'>No counterattack.</span>") +
+        "</div>";
+    }
+  } else {
+    pv.classList.remove("show");
+    pv.innerHTML = "";
+  }
+
+  // Hint line: always says what to do next.
+  const hint = $("hint");
+  const blueToAct = units.filter(u => u.side === "blue" && alive(u) && !u.acted).length;
+  if (winner) hint.innerHTML = winner === "blue"
+    ? "<b>Victory in " + turn + " turns.</b> Press Restart to play the rematch."
+    : "<b>Defeat.</b> Press Restart and try holding the forest line.";
+  else if (phase === "enemy") hint.innerHTML = "Red is moving… watch the threat zones.";
+  else if (preview) hint.innerHTML = "Numbers are exact. <b>Confirm</b>, click the target again, or Cancel.";
+  else if (!selected || selected.side !== "blue")
+    hint.innerHTML = "Inspecting the enemy — red tiles are its threat zone. Click a blue unit to command it.";
+  else if (selected.acted)
+    hint.innerHTML = "That unit has acted. <b>" + blueToAct + "</b> still to move — Tab cycles through them.";
+  else if (!selected.moved)
+    hint.innerHTML = "<b>" + TYPES[selected.type].name + "</b> ready: click a blue tile to move, " +
+      "or a highlighted target to strike from here. Red outline = everywhere it can hit this turn.";
+  else
+    hint.innerHTML = "Now click a pulsing target to preview the hit, <b>Wait</b> to hold, or Undo the move.";
+  if (phase === "player" && !winner && blueToAct === 0)
+    hint.innerHTML = "Everyone has acted. Press <b>End turn</b>.";
+
+  // Buttons.
+  const mine = selected && selected.side === "blue" && !selected.acted;
+  $("confirmBtn").disabled = !preview || busy;
+  $("confirmBtn").textContent = preview
+    ? (preview.kind === "heal" ? "Confirm heal" : "Confirm attack") : "Confirm";
+  $("cancelBtn").disabled = !preview || busy;
+  $("waitBtn").disabled = busy || phase !== "player" || !mine;
+  $("undoBtn").disabled = busy || !mine || !selected.moved;
+  $("endBtn").disabled = busy || phase !== "player" || !!winner;
+  $("endBtn").classList.toggle("pulse",
+    phase === "player" && !winner && blueToAct === 0);
+}
+
+$("confirmBtn").addEventListener("click", confirmPreview);
+$("cancelBtn").addEventListener("click", () => { preview = null; updateUI(); });
+$("waitBtn").addEventListener("click", waitSelected);
+$("undoBtn").addEventListener("click", undoMove);
+$("endBtn").addEventListener("click", endTurn);
+$("restartBtn").addEventListener("click", () => { if (!busy) resetGame(); });
+
+/* ---------------- Mouse & keyboard ---------------- */
+function tileFromEvent(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * COLS);
+  const y = Math.floor((e.clientY - r.top) / r.height * ROWS);
+  return inBounds(x, y) ? { x, y } : null;
+}
+canvas.addEventListener("click", e => {
+  const t = tileFromEvent(e);
+  if (t) handleTile(t.x, t.y);
+});
+canvas.addEventListener("mousemove", e => { hover = tileFromEvent(e); });
+canvas.addEventListener("mouseleave", () => { hover = null; });
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    if (phase !== "player" || busy) return;
+    const ready = units.filter(u => u.side === "blue" && alive(u) && !u.acted);
+    if (!ready.length) return;
+    const i = ready.indexOf(selected);
+    selected = ready[(i + 1) % ready.length];
+    cursor = { x: selected.x, y: selected.y };
+    preview = null; updateUI();
+    return;
+  }
+  const moves = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    cursor.x = Math.min(COLS-1, Math.max(0, cursor.x + moves[e.key][0]));
+    cursor.y = Math.min(ROWS-1, Math.max(0, cursor.y + moves[e.key][1]));
+  } else if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (preview && cursor.x === preview.target.x && cursor.y === preview.target.y)
+      confirmPreview();
+    else handleTile(cursor.x, cursor.y);
+  } else if (e.key === "Escape") { preview = null; updateUI(); }
+  else if (e.key === "w" || e.key === "W") waitSelected();
+  else if (e.key === "e" || e.key === "E") endTurn();
+});
+
+/* ============================================================
+   Drawing — everything is vector shapes on one canvas.
+   ============================================================ */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);     ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+// Deterministic pseudo-random per tile, so decoration never flickers.
+function seeded(x, y, n) {
+  let s = (x * 374761393 + y * 668265263 + n * 2246822519) >>> 0;
+  s = (s ^ (s >> 13)) * 1274126177 >>> 0;
+  return ((s ^ (s >> 16)) >>> 0) / 4294967295;
+}
+
+function drawTerrainTile(x, y, now) {
+  const px = x * TILE, py = y * TILE, code = MAP[y][x];
+  const checker = (x + y) % 2 === 0;
+  let base;
+  if (code === "W") base = checker ? "#2c66a8" : "#2a5f9c";
+  else if (code === "F") base = checker ? "#3d7a42" : "#39703d";
+  else if (code === "M") base = checker ? "#7e8aa0" : "#76839a";
+  else if (code === "C") base = checker ? "#b8a37e" : "#ad9873";
+  else base = checker ? "#8fae5f" : "#86a458";
+  ctx.fillStyle = base;
+  ctx.fillRect(px, py, TILE, TILE);
+
+  if (code === ".") { // grass tufts
+    ctx.strokeStyle = "rgba(60,90,40,.55)"; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i++) {
+      const gx = px + 10 + seeded(x,y,i) * (TILE-20);
+      const gy = py + 14 + seeded(x,y,i+9) * (TILE-24);
+      ctx.beginPath();
+      ctx.moveTo(gx, gy); ctx.lineTo(gx-3, gy-7);
+      ctx.moveTo(gx+3, gy); ctx.lineTo(gx+4, gy-8);
+      ctx.stroke();
+    }
+  } else if (code === "F") { // pine trees
+    const trees = [[0.30,0.62,1],[0.68,0.55,0.85],[0.50,0.80,0.7]];
+    for (const [fx,fy,s] of trees) {
+      const tx = px + fx*TILE, ty = py + fy*TILE;
+      ctx.fillStyle = "#5b4128";
+      ctx.fillRect(tx-2.5*s, ty-4*s, 5*s, 9*s);
+      ctx.fillStyle = "#24512e";
+      for (let tier = 0; tier < 3; tier++) {
+        const w = (22 - tier*5) * s, top = ty - (14 + tier*10) * s;
+        ctx.beginPath();
+        ctx.moveTo(tx-w/2, top+14*s); ctx.lineTo(tx, top); ctx.lineTo(tx+w/2, top+14*s);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(140,220,150,.35)";
+      ctx.beginPath(); ctx.arc(tx-4*s, ty-26*s, 3.2*s, 0, 7); ctx.fill();
+    }
+  } else if (code === "M") { // snow-capped peak
+    const cx = px + TILE/2;
+    ctx.fillStyle = "#5d6a82";
+    ctx.beginPath();
+    ctx.moveTo(px+6, py+TILE-8); ctx.lineTo(cx, py+10); ctx.lineTo(px+TILE-6, py+TILE-8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#4c5870";
+    ctx.beginPath();
+    ctx.moveTo(cx, py+10); ctx.lineTo(px+TILE-6, py+TILE-8); ctx.lineTo(cx+4, py+TILE-8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f4f8ff";
+    ctx.beginPath();
+    ctx.moveTo(cx-9, py+24); ctx.lineTo(cx, py+10); ctx.lineTo(cx+9, py+24);
+    ctx.lineTo(cx+3, py+20); ctx.lineTo(cx-2, py+26); ctx.lineTo(cx-5, py+20);
+    ctx.closePath(); ctx.fill();
+  } else if (code === "W") { // animated river
+    ctx.strokeStyle = "rgba(190,225,255,.6)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const wy = py + 16 + i*18;
+      const off = Math.sin(now/650 + x*1.3 + i*2.1) * 5;
+      ctx.beginPath();
+      ctx.moveTo(px+10+off, wy);
+      ctx.quadraticCurveTo(px+TILE/2+off, wy-6, px+TILE-12+off, wy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.20)";
+    ctx.fillRect(px, py, 3, TILE); ctx.fillRect(px+TILE-3, py, 3, TILE);
+  } else if (code === "C") { // castle keep
+    const bx = px+9, by = py+16, bw = TILE-18, bh = TILE-24;
+    ctx.fillStyle = "#9a8a6d"; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#85755a";
+    for (let i = 0; i < 4; i++) ctx.fillRect(bx + i*(bw/4) + 2, by-7, bw/4-4, 8);
+    ctx.fillStyle = "#6f6049"; ctx.fillRect(bx, by+bh-6, bw, 6);
+    ctx.fillStyle = "#3d3427"; // gate
+    ctx.beginPath();
+    ctx.moveTo(px+TILE/2-7, by+bh); ctx.lineTo(px+TILE/2-7, by+bh-13);
+    ctx.arc(px+TILE/2, by+bh-13, 7, Math.PI, 0);
+    ctx.lineTo(px+TILE/2+7, by+bh); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2c2c38"; // window
+    ctx.fillRect(px+TILE/2-3, by+8, 6, 9);
+    // Banner in the owner's colour.
+    ctx.strokeStyle = "#4a3f2c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px+TILE/2, by-7); ctx.lineTo(px+TILE/2, by-17); ctx.stroke();
+    ctx.fillStyle = x < COLS/2 ? "#4da3ff" : "#ff6b5e";
+    ctx.beginPath();
+    ctx.moveTo(px+TILE/2, by-17); ctx.lineTo(px+TILE/2+13, by-13.5);
+    ctx.lineTo(px+TILE/2, by-10); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(20,30,20,.18)"; ctx.lineWidth = 1;
+  ctx.strokeRect(px+.5, py+.5, TILE-1, TILE-1);
+}
+
+function drawHighlights(now) {
+  if (!selected || !alive(selected) || winner) return;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+
+  // Threat zone (red wash) — drawn under the blue move tiles.
+  if (phase === "player" || selected.side === "red") {
+    ctx.fillStyle = "rgba(255,80,64,.20)";
+    for (const k of threatTiles(selected)) {
+      const [x,y] = k.split(",").map(Number);
+      if (x === selected.x && y === selected.y) continue;
+      ctx.fillRect(x*TILE+2, y*TILE+2, TILE-4, TILE-4);
+    }
+  }
+  // Move range (blue) for your unacted, unmoved unit.
+  if (phase === "player" && selected.side === "blue" && !selected.acted && !selected.moved) {
+    for (const node of reachableTiles(selected).values()) {
+      if (node.x === selected.x && node.y === selected.y) continue;
+      ctx.fillStyle = "rgba(77,163,255,.42)";
+      roundRect(node.x*TILE+3, node.y*TILE+3, TILE-6, TILE-6, 9); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      ctx.beginPath();
+      ctx.arc(node.x*TILE+TILE/2, node.y*TILE+TILE/2, 3.4, 0, 7); ctx.fill();
+    }
+  }
+  // Pulsing rings on legal targets.
+  if (phase === "player" && selected.side === "blue" && !selected.acted) {
+    for (const t of attackTargets(selected)) ring(t, "rgba(255,70,55," + (0.55+0.45*pulse) + ")");
+    for (const t of healTargets(selected))  ring(t, "rgba(70,230,120," + (0.55+0.45*pulse) + ")");
+  }
+  if (preview) ring(preview.target, "#f2c14e");
+  // Selected unit marker.
+  ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 3;
+  roundRect(selected.x*TILE+2.5, selected.y*TILE+2.5, TILE-5, TILE-5, 10); ctx.stroke();
+}
+function ring(unit, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(unit.x*TILE+TILE/2, unit.y*TILE+TILE/2+3, TILE*0.40, 0, 7);
+  ctx.stroke();
+}
+
+/* ---- Unit silhouettes: each class reads at a glance ---- */
+function drawUnit(u, now) {
+  if (!alive(u)) return;
+  const cx = (u.drawX + u.lungeX) * TILE + TILE/2;
+  const cy = (u.drawY + u.lungeY) * TILE + TILE/2 + 4;
+  const blue = u.side === "blue";
+  const main = blue ? "#2f7fe0" : "#d84a3d";
+  const dark = blue ? "#1b4f8f" : "#8f2b21";
+  const light = blue ? "#9fd0ff" : "#ffb3a6";
+  const spent = u.side === "blue" && u.acted && phase === "player";
+
+  ctx.save();
+  if (spent) ctx.globalAlpha = 0.55;
+
+  // Ground shadow + team disc.
+  ctx.fillStyle = "rgba(0,0,0,.30)";
+  ctx.beginPath(); ctx.ellipse(cx, cy+22, 21, 7, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = main;
+  ctx.beginPath(); ctx.ellipse(cx, cy+21, 19, 6.5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(cx, cy+21, 19, 6.5, 0, 0, 7); ctx.stroke();
+
+  const skin = "#f2c99b", steel = "#d7dee9", steelDark = "#93a3b8";
+  const robe = main, trim = "#f2c14e";
+
+  if (u.type === "knight") {
+    // Horse body, armoured rider, lance and plume.
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.ellipse(cx-2, cy+12, 19, 9, 0, 0, 7); ctx.fill();       // horse
+    ctx.beginPath();                                                                // neck+head
+    ctx.moveTo(cx+10, cy+8); ctx.lineTo(cx+21, cy-4); ctx.lineTo(cx+25, cy+1);
+    ctx.lineTo(cx+15, cy+12); ctx.closePath(); ctx.fill();
+    ctx.fillRect(cx-16, cy+16, 4.5, 10); ctx.fillRect(cx+8, cy+16, 4.5, 10);        // legs
+    ctx.strokeStyle = dark; ctx.lineWidth = 3.5; ctx.lineCap = "round";             // tail
+    ctx.beginPath(); ctx.moveTo(cx-20, cy+8); ctx.quadraticCurveTo(cx-26, cy+16, cx-23, cy+24); ctx.stroke();
+    ctx.fillStyle = steel;                                                          // rider torso
+    roundRect(cx-9, cy-13, 14, 17, 5); ctx.fill();
+    ctx.fillStyle = steelDark; ctx.fillRect(cx-9, cy-2, 14, 3);
+    ctx.fillStyle = steel;                                                          // helmet
+    ctx.beginPath(); ctx.arc(cx-2, cy-18, 7.5, Math.PI, 0); ctx.fill();
+    ctx.fillRect(cx-9.5, cy-18, 15, 6);
+    ctx.fillStyle = "#2c3444"; ctx.fillRect(cx-6, cy-15, 9, 2.4);                   // visor
+    ctx.strokeStyle = trim; ctx.lineWidth = 3.4;                                    // plume
+    ctx.beginPath(); ctx.moveTo(cx-2, cy-25);
+    ctx.quadraticCurveTo(cx-11, cy-29, cx-14, cy-21); ctx.stroke();
+    ctx.strokeStyle = "#8a6b45"; ctx.lineWidth = 3;                                 // lance
+    ctx.beginPath(); ctx.moveTo(cx+2, cy+2); ctx.lineTo(cx+24, cy-16); ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.moveTo(cx+24, cy-16); ctx.lineTo(cx+29, cy-20); ctx.lineTo(cx+27, cy-13);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = main;                                                           // shield
+    ctx.beginPath(); ctx.moveTo(cx-15, cy-10); ctx.lineTo(cx-6, cy-10);
+    ctx.lineTo(cx-6, cy+1); ctx.quadraticCurveTo(cx-10.5, cy+7, cx-15, cy+1);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = trim; ctx.lineWidth = 1.6; ctx.stroke();
+  } else if (u.type === "infantry") {
+    ctx.fillStyle = dark;                                                           // legs
+    ctx.fillRect(cx-9, cy+9, 6, 13); ctx.fillRect(cx+3, cy+9, 6, 13);
+    ctx.fillStyle = main;                                                           // tunic
+    roundRect(cx-11, cy-9, 22, 20, 6); ctx.fill();
+    ctx.fillStyle = steel; roundRect(cx-11, cy-9, 22, 9, 5); ctx.fill();            // breastplate
+    ctx.fillStyle = skin;                                                           // head
+    ctx.beginPath(); ctx.arc(cx, cy-16, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = steel;                                                          // kettle helm
+    ctx.beginPath(); ctx.arc(cx, cy-18, 7.5, Math.PI, 0); ctx.fill();
+    ctx.fillRect(cx-10, cy-19, 20, 3);
+    ctx.strokeStyle = "#8a6b45"; ctx.lineWidth = 3.2; ctx.lineCap = "round";        // spear
+    ctx.beginPath(); ctx.moveTo(cx+14, cy+16); ctx.lineTo(cx+14, cy-24); ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.moveTo(cx+14, cy-31); ctx.lineTo(cx+18, cy-22); ctx.lineTo(cx+10, cy-22);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = main;                                                           // round shield
+    ctx.beginPath(); ctx.arc(cx-13, cy+1, 10, 0, 7); ctx.fill();
+    ctx.strokeStyle = trim; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.arc(cx-13, cy+1, 3.4, 0, 7); ctx.fill();
+  } else if (u.type === "archer") {
+    ctx.fillStyle = dark;
+    ctx.fillRect(cx-8, cy+9, 6, 13); ctx.fillRect(cx+2, cy+9, 6, 13);
+    ctx.fillStyle = "#3f6b3a";                                                      // green cloak
+    ctx.beginPath(); ctx.moveTo(cx-4, cy-12); ctx.quadraticCurveTo(cx-19, cy+4, cx-14, cy+20);
+    ctx.lineTo(cx-2, cy+20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = main; roundRect(cx-9, cy-9, 18, 20, 6); ctx.fill();             // tunic
+    ctx.strokeStyle = "#6e4f2e"; ctx.lineWidth = 3;                                 // quiver strap
+    ctx.beginPath(); ctx.moveTo(cx-8, cy-7); ctx.lineTo(cx+8, cy+8); ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(cx, cy-16, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3f6b3a";                                                      // hood
+    ctx.beginPath(); ctx.arc(cx, cy-17, 8.4, Math.PI*0.95, Math.PI*2.05); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx-8, cy-17); ctx.lineTo(cx, cy-27); ctx.lineTo(cx+8, cy-17);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#8a6b45"; ctx.lineWidth = 3.2; ctx.lineCap = "round";        // bow
+    ctx.beginPath(); ctx.arc(cx+13, cy-2, 16, -Math.PI*0.42, Math.PI*0.42); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.3;                 // string
+    const bx = cx + 13 + 16*Math.cos(Math.PI*0.42), by = 16*Math.sin(Math.PI*0.42);
+    ctx.beginPath(); ctx.moveTo(bx, cy-2-by); ctx.lineTo(cx+13, cy-2); ctx.lineTo(bx, cy-2+by); ctx.stroke();
+    ctx.strokeStyle = "#e8dcc0"; ctx.lineWidth = 2.2;                               // arrow
+    ctx.beginPath(); ctx.moveTo(cx+2, cy-2); ctx.lineTo(cx+27, cy-2); ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.moveTo(cx+27, cy-5); ctx.lineTo(cx+33, cy-2); ctx.lineTo(cx+27, cy+1);
+    ctx.closePath(); ctx.fill();
+  } else if (u.type === "mage") {
+    ctx.fillStyle = robe;                                                           // flowing robe
+    ctx.beginPath(); ctx.moveTo(cx, cy-13);
+    ctx.quadraticCurveTo(cx-15, cy+2, cx-14, cy+22);
+    ctx.lineTo(cx+14, cy+22); ctx.quadraticCurveTo(cx+15, cy+2, cx, cy-13);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = trim; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx-13, cy+19); ctx.lineTo(cx+13, cy+19); ctx.stroke();
+    ctx.fillStyle = "#e8e4da";                                                      // beard
+    ctx.beginPath(); ctx.moveTo(cx-5, cy-13); ctx.lineTo(cx+5, cy-13);
+    ctx.lineTo(cx, cy+2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(cx, cy-17, 6.6, 0, 7); ctx.fill();
+    ctx.fillStyle = dark;                                                           // pointed hat
+    ctx.beginPath(); ctx.moveTo(cx-9, cy-20); ctx.quadraticCurveTo(cx-1, cy-38, cx+9, cy-40);
+    ctx.quadraticCurveTo(cx+6, cy-28, cx+9, cy-20); ctx.closePath(); ctx.fill();
+    ctx.fillRect(cx-12, cy-22, 24, 3.6);
+    ctx.fillStyle = trim;
+    ctx.beginPath(); ctx.arc(cx+2, cy-31, 2.2, 0, 7); ctx.fill();                   // hat star
+    ctx.strokeStyle = "#6e4f2e"; ctx.lineWidth = 3.2; ctx.lineCap = "round";        // staff
+    ctx.beginPath(); ctx.moveTo(cx+15, cy+20); ctx.lineTo(cx+15, cy-18); ctx.stroke();
+    const glow = 0.6 + 0.4 * Math.sin(now/240 + u.id);                              // ember orb
+    const grad = ctx.createRadialGradient(cx+15, cy-23, 1, cx+15, cy-23, 11);
+    grad.addColorStop(0, "rgba(255,230,160," + glow + ")");
+    grad.addColorStop(0.45, "rgba(255,140,50,.85)");
+    grad.addColorStop(1, "rgba(255,90,30,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(cx+15, cy-23, 11, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ffd66e";
+    ctx.beginPath(); ctx.arc(cx+15, cy-23, 4.4, 0, 7); ctx.fill();
+  } else if (u.type === "cleric") {
+    ctx.fillStyle = "#eef1f6";                                                      // white robe
+    ctx.beginPath(); ctx.moveTo(cx, cy-13);
+    ctx.quadraticCurveTo(cx-14, cy+2, cx-13, cy+22);
+    ctx.lineTo(cx+13, cy+22); ctx.quadraticCurveTo(cx+14, cy+2, cx, cy-13);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = main; ctx.lineWidth = 2.4;                                    // sash
+    ctx.beginPath(); ctx.moveTo(cx-8, cy-6); ctx.lineTo(cx+8, cy+10); ctx.stroke();
+    ctx.fillStyle = trim;                                                           // holy cross
+    ctx.fillRect(cx-2, cy-4, 4, 13); ctx.fillRect(cx-5.5, cy, 11, 3.6);
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(cx, cy-17, 6.8, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(242,193,78,.9)"; ctx.lineWidth = 2.4;                   // halo
+    ctx.beginPath(); ctx.ellipse(cx, cy-27, 8, 3, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#8a6b45"; ctx.lineWidth = 3; ctx.lineCap = "round";          // mace staff
+    ctx.beginPath(); ctx.moveTo(cx+14, cy+20); ctx.lineTo(cx+14, cy-12); ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.arc(cx+14, cy-16, 5.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = steelDark; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx+14, cy-22); ctx.lineTo(cx+14, cy-10);
+    ctx.moveTo(cx+8, cy-16); ctx.lineTo(cx+20, cy-16); ctx.stroke();
+  }
+
+  // Hit flash.
+  if (now < u.flashUntil) {
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(cx, cy-4, 24, 0, 7); ctx.fill();
+    ctx.globalAlpha = spent ? 0.55 : 1;
+  }
+  ctx.restore();
+
+  // Health bar + numbers (always full opacity, readable in a screenshot).
+  const bw = 40, bx = cx - bw/2, by = cy - 40;
+  ctx.fillStyle = "rgba(10,14,22,.78)";
+  roundRect(bx-1.5, by-1.5, bw+3, 9, 4); ctx.fill();
+  const pct = Math.max(0, u.hp / u.maxHp);
+  ctx.fillStyle = pct > 0.5 ? "#57d977" : pct > 0.28 ? "#ffb020" : "#ff5147";
+  if (pct > 0) { roundRect(bx, by, bw * pct, 6, 3); ctx.fill(); }
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 10px 'Segoe UI',system-ui,sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 3;
+  ctx.fillText(Math.max(0, u.hp), cx, by + 3.4);
+  ctx.shadowBlur = 0;
+  // Class initial badge.
+  ctx.fillStyle = dark;
+  ctx.beginPath(); ctx.arc(cx+21, cy+16, 8, 0, 7); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 9.5px 'Segoe UI',system-ui,sans-serif";
+  ctx.fillText(TYPES[u.type].name[0], cx+21, cy+16.5);
+}
+
+function drawFloaters(now) {
+  floaters = floaters.filter(f => now - f.born < 1150);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const f of floaters) {
+    const p = (now - f.born) / 1150;
+    ctx.globalAlpha = 1 - p * p;
+    ctx.font = "800 21px 'Segoe UI',system-ui,sans-serif";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,14,22,.85)";
+    const x = f.x*TILE + TILE/2, y = f.y*TILE + 14 - p*34;
+    ctx.strokeText(f.text, x, y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBanner() {
+  if (!winner) return;
+  ctx.fillStyle = "rgba(8,11,18,.62)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.textAlign = "center";
+  ctx.fillStyle = winner === "blue" ? "#f2c14e" : "#ff8a7a";
+  ctx.font = "800 54px 'Segoe UI',system-ui,sans-serif";
+  ctx.fillText(winner === "blue" ? "VICTORY" : "DEFEAT", canvas.width/2, canvas.height/2 - 14);
+  ctx.fillStyle = "#eef2f8";
+  ctx.font = "600 17px 'Segoe UI',system-ui,sans-serif";
+  ctx.fillText(winner === "blue"
+    ? "The ford is yours — won in " + turn + " turns. Press Restart for a rematch."
+    : "The ford is lost. Press Restart and hold the forest line.",
+    canvas.width/2, canvas.height/2 + 26);
+}
+
+function render(now) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) drawTerrainTile(x, y, now);
+  drawHighlights(now);
+  if (hover && phase === "player") {
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2;
+    ctx.setLineDash([6,4]);
+    ctx.strokeRect(hover.x*TILE+2, hover.y*TILE+2, TILE-4, TILE-4);
+    ctx.setLineDash([]);
+  }
+  // Keyboard cursor.
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2;
+  const cxp = cursor.x*TILE, cyp = cursor.y*TILE, L = 13;
+  ctx.beginPath();
+  ctx.moveTo(cxp+3, cyp+3+L); ctx.lineTo(cxp+3, cyp+3); ctx.lineTo(cxp+3+L, cyp+3);
+  ctx.moveTo(cxp+TILE-3-L, cyp+3); ctx.lineTo(cxp+TILE-3, cyp+3); ctx.lineTo(cxp+TILE-3, cyp+3+L);
+  ctx.moveTo(cxp+TILE-3, cyp+TILE-3-L); ctx.lineTo(cxp+TILE-3, cyp+TILE-3); ctx.lineTo(cxp+TILE-3-L, cyp+TILE-3);
+  ctx.moveTo(cxp+3+L, cyp+TILE-3); ctx.lineTo(cxp+3, cyp+TILE-3); ctx.lineTo(cxp+3, cyp+TILE-3-L);
+  ctx.stroke();
+  // Units sorted by row so lower ones overlap naturally.
+  for (const u of [...units].sort((a,b) => a.drawY - b.drawY)) drawUnit(u, now);
+  drawFloaters(now);
+  drawBanner();
+  requestAnimationFrame(render);
+}
+
+resetGame();
+requestAnimationFrame(render);
+canvas.focus();
+</script>
+</body>
+</html>
